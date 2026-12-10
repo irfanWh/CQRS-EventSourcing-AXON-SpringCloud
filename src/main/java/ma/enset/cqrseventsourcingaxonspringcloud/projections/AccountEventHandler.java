@@ -6,6 +6,11 @@ import ma.enset.cqrseventsourcingaxonspringcloud.entities.*;
 import ma.enset.cqrseventsourcingaxonspringcloud.events.*;
 import ma.enset.cqrseventsourcingaxonspringcloud.repositories.*;
 import org.axonframework.eventhandling.EventHandler;
+import org.axonframework.queryhandling.QueryUpdateEmitter;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import ma.enset.cqrseventsourcingaxonspringcloud.queries.GetAccountStatementQuery;
+import ma.enset.cqrseventsourcingaxonspringcloud.dto.AccountOperationView;
 import org.axonframework.config.ProcessingGroup;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +24,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountEventHandler {
     private final AccountRepository accounts;
     private final AccountOperationRepository operations;
+    private final QueryUpdateEmitter emitter;
 
-    public AccountEventHandler(AccountRepository accounts, AccountOperationRepository operations) {
+    public AccountEventHandler(AccountRepository accounts, AccountOperationRepository operations,
+                               QueryUpdateEmitter emitter) {
         this.accounts = accounts;
         this.operations = operations;
+        this.emitter = emitter;
     }
 
     @EventHandler
@@ -57,8 +65,9 @@ public class AccountEventHandler {
         Account account = require(event.accountId());
         account.credit(event.amount());
         accounts.save(account);
-        operations.save(new AccountOperation(event.operationId(), event.accountId(), event.amount(),
+        AccountOperation saved = operations.save(new AccountOperation(event.operationId(), event.accountId(), event.amount(),
                 OperationType.CREDIT, event.description(), event.occurredAt(), account.getBalance()));
+        publishAfterCommit(saved);
     }
 
     @EventHandler
@@ -68,8 +77,23 @@ public class AccountEventHandler {
         Account account = require(event.accountId());
         account.debit(event.amount());
         accounts.save(account);
-        operations.save(new AccountOperation(event.operationId(), event.accountId(), event.amount(),
+        AccountOperation saved = operations.save(new AccountOperation(event.operationId(), event.accountId(), event.amount(),
                 OperationType.DEBIT, event.description(), event.occurredAt(), account.getBalance()));
+        publishAfterCommit(saved);
+    }
+
+    /** Send a live update only once the JPA projection transaction is committed. */
+    private void publishAfterCommit(AccountOperation operation) {
+        AccountOperationView update = AccountOperationView.from(operation);
+        Runnable publish = () -> emitter.emit(GetAccountStatementQuery.class,
+                query -> query.accountId().equals(operation.getAccountId()), update);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() { publish.run(); }
+            });
+        } else {
+            publish.run();
+        }
     }
 
     private Account require(String id) {

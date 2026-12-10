@@ -54,6 +54,55 @@ class AccountAggregateTest {
                 .expectException(IllegalStateException.class);
     }
 
+
+    @Test
+    void rejectsUnsupportedCurrencyCode() {
+        fixture().givenNoPriorActivity()
+                .when(new AddAccountCommand("ACC-1", "XYZ"))
+                .expectException(IllegalArgumentException.class)
+                .expectNoEvents();
+    }
+
+    @Test
+    void refusesClosingAccountWhenBalanceIsNotZero() {
+        fixture().given(new AccountCreatedEvent("ACC-1", "MAD"),
+                        new AccountActivatedEvent("ACC-1"),
+                        new AccountCreditedEvent("ACC-1", "OP-1",
+                                new BigDecimal("12.50"), "Deposit", Instant.parse("2026-01-01T00:00:00Z")))
+                .when(new UpdateAccountStatusCommand("ACC-1", AccountStatus.CLOSED))
+                .expectException(IllegalStateException.class)
+                .expectNoEvents();
+    }
+
+    @Test
+    void rejectsAmountsLargerThanProjectionColumnAndLongDescriptions() {
+        fixture().given(new AccountCreatedEvent("ACC-1", "MAD"),
+                        new AccountActivatedEvent("ACC-1"))
+                .when(new CreditAccountCommand("ACC-1",
+                        new BigDecimal("100000000000000.00"), "Oversized"))
+                .expectException(IllegalArgumentException.class)
+                .expectNoEvents();
+
+        fixture().given(new AccountCreatedEvent("ACC-1", "MAD"),
+                        new AccountActivatedEvent("ACC-1"))
+                .when(new CreditAccountCommand("ACC-1",
+                        new BigDecimal("1.00"), "x".repeat(256)))
+                .expectException(IllegalArgumentException.class)
+                .expectNoEvents();
+    }
+
+    @Test
+    void preventsBalanceFromExceedingJpaDecimalPrecision() {
+        fixture().given(new AccountCreatedEvent("ACC-1", "MAD"),
+                        new AccountActivatedEvent("ACC-1"),
+                        new AccountCreditedEvent("ACC-1", "OP-1",
+                                new BigDecimal("99999999999999990.00"), "Historic balance",
+                                Instant.parse("2026-01-01T00:00:00Z")))
+                .when(new CreditAccountCommand("ACC-1", new BigDecimal("10.00"), "Overflow"))
+                .expectException(IllegalStateException.class)
+                .expectNoEvents();
+    }
+
     @Test
     void rejectsNegativeAmountAndTooManyDecimalPlaces() {
         fixture().given(new AccountCreatedEvent("ACC-1", "MAD"), new AccountActivatedEvent("ACC-1"))

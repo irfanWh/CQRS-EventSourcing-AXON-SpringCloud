@@ -91,7 +91,9 @@ Chaque étape dispose d'un commit Git distinct publié sur main.
 Les tests habituels utilisent H2 et n'exigent pas Axon Server. Pour les tests
 d'intégration avec le vrai serveur gRPC, voir docs/STEP-7-AXON-SERVER.md.
 Les captures provenant de Chrome/Playwright, Swagger et Axon Server sont dans
-docs/screenshots/.
+docs/screenshots/. La [revue générale du code et les correctifs](docs/REVIEW-2026-12-10.md)
+documentent les erreurs HTTP, les règles métier, la sécurité locale
+et les nouveaux tests de régression.
 
 Documents :
 - [PostgreSQL et PgAdmin](docs/STEP-4-POSTGRES.md)
@@ -102,7 +104,9 @@ Documents :
 ## Limites du TP
 
 Les comptes et montants sont fictifs. Axon Server standalone est configuré
-sans TLS ni authentification et les ports sont limités à localhost :
+sans TLS ni authentification ; l'application HTTP écoute seulement sur
+`127.0.0.1` par défaut (`SERVER_ADDRESS` permet un changement volontaire)
+et les ports Docker sont limités à localhost :
 **ne pas exposer ce laboratoire sur Internet**.
 
 Les événements des premières étapes, enregistrés dans l'Event Store JPA

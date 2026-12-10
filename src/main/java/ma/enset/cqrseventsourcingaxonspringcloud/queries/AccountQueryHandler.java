@@ -1,6 +1,5 @@
 package ma.enset.cqrseventsourcingaxonspringcloud.queries;
 
-import java.util.NoSuchElementException;
 import ma.enset.cqrseventsourcingaxonspringcloud.dto.*;
 import ma.enset.cqrseventsourcingaxonspringcloud.repositories.*;
 import org.axonframework.queryhandling.QueryHandler;
@@ -28,14 +27,14 @@ public class AccountQueryHandler {
     @QueryHandler
     @Transactional(readOnly = true)
     public AccountView handle(GetAccountByIdQuery query) {
-        return AccountView.from(accounts.findById(query.accountId()).orElseThrow(
-                () -> new NoSuchElementException("Account not found: " + query.accountId())));
+        return accounts.findById(query.accountId()).map(AccountView::from).orElse(null);
     }
 
     @QueryHandler
     @Transactional(readOnly = true)
     public AccountStatement handle(GetAccountStatementQuery query) {
         AccountView account = handle(new GetAccountByIdQuery(query.accountId()));
+        if (account == null) return null;
         return new AccountStatement(account,
                 operations.findByAccountIdOrderByOccurredAtDesc(query.accountId())
                         .stream().map(AccountOperationView::from).toList());

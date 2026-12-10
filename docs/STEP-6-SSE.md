@@ -42,8 +42,9 @@ d'opération en HTML : ils sont affichés avec `textContent`.
 
 ## Tests et preuves vérifiés
 
-- `mvn test` : **12 tests réussis**, avec un test d'intégration
-  d'abonnement Axon qui reçoit une émission réelle après crédit.
+- Lors de la première implémentation : **12 tests réussis** avec un test
+  d'intégration d'abonnement Axon. Après la revue générale : **20 tests
+  réussis et 1 test optionnel ignoré** avec `mvn clean verify`.
 - Test HTTP SSE avec `curl -N` : événements `ready` et `operation`
   reçus, avec JSON de l'opération.
 - Test Google Chrome automatisé avec Playwright : ouverture du flux,
@@ -54,8 +55,10 @@ d'opération en HTML : ils sont affichés avec `textContent`.
 - `docs/screenshots/step6-swagger-watch-endpoint.png` : endpoint SSE
   documenté dans Swagger UI.
 
-Dans le test navigateur, un bref intervalle est laissé après l'ouverture
-du flux avant l'envoi de la commande pour éviter une course à
-l'enregistrement du subscriber. Le SSE est un POC pédagogique ;
-en production, prévoir reconnexion robuste, identifiant d'événement,
-reprise après coupure et autorisation d'accès par compte.
+**Après la revue technique**, l'événement `ready` n'est émis qu'une
+fois l'abonnement aux mises à jour installé. Aucun délai fixe n'est
+nécessaire avant d'envoyer une commande depuis le navigateur.
+Une connexion SSE vers un identifiant inexistant renvoie HTTP 404.
+Le SSE demeure un POC pédagogique : en production, prévoir une
+reconnexion robuste, un identifiant d'événement, la reprise après coupure,
+le contrôle d'accès par compte et le traitement des clients lents.

@@ -32,13 +32,18 @@ class AccountSseSubscriptionIntegrationTest {
         commands.sendAndWait(new UpdateAccountStatusCommand(id, AccountStatus.ACTIVATED));
 
         // Query-side replay/projection is asynchronous.
-        for (int i=0; i<60; i++) {
+        AccountStatement projected = null;
+        for (int i = 0; i < 100; i++) {
             try {
-                queries.query(new GetAccountStatementQuery(id),
+                projected = queries.query(new GetAccountStatementQuery(id),
                         ResponseTypes.instanceOf(AccountStatement.class)).get(3, TimeUnit.SECONDS);
-                break;
-            } catch (Exception ignored) { Thread.sleep(100); }
+                if (projected != null) break;
+            } catch (Exception ignored) {
+                // The read projection may not exist yet.
+            }
+            Thread.sleep(100);
         }
+        assertNotNull(projected, "Account projection must be ready before SSE subscription");
 
         SubscriptionQueryResult<AccountStatement, AccountOperationView> subscription =
                 queries.subscriptionQuery(new GetAccountStatementQuery(id),

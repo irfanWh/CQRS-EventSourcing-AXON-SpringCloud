@@ -52,16 +52,30 @@
   const status=document.getElementById('status');
   const events=document.getElementById('events');
   let source=null;
+  let currency='MAD';
+  let connectionGeneration=0;
   const query=new URLSearchParams(location.search);
   if(query.has('accountId')) account.value=query.get('accountId');
   function updateStatus(text,kind='') {
     status.textContent=text;
     status.className='status '+kind;
   }
-  function connect() {
+  async function connect() {
+    const generation=++connectionGeneration;
     if(source){source.close();source=null}
     const id=account.value.trim();
     if(!id){updateStatus('Identifiant requis','error');return}
+    updateStatus('Vérification du compte…');
+    try {
+      const response=await fetch('/queries/accounts/'+encodeURIComponent(id),{headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error(response.status===404?'Compte introuvable':'Lecture du compte impossible');
+      const accountDetails=await response.json();
+      if(generation!==connectionGeneration)return;
+      currency=accountDetails.currency;
+    }catch(error){
+      if(generation===connectionGeneration)updateStatus(error.message||'Connexion impossible','error');
+      return;
+    }
     updateStatus('Connexion…');
     events.replaceChildren();
     const empty=document.createElement('div');
@@ -85,9 +99,9 @@
       const detail=document.createElement('small');detail.textContent=op.description+' · '+new Date(op.occurredAt).toLocaleString('fr-FR');
       info.append(title,detail);
       const amount=document.createElement('div');amount.className='amount';
-      amount.append(document.createTextNode((credit?'+ ':'− ')+new Intl.NumberFormat('fr-MA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(op.amount)+' DH'));
+      amount.append(document.createTextNode((credit?'+ ':'− ')+new Intl.NumberFormat('fr-MA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(op.amount)+' '+(currency==='MAD'?'DH':currency)));
       const balance=document.createElement('small');
-      balance.textContent='Solde : '+new Intl.NumberFormat('fr-MA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(op.balanceAfter)+' DH';
+      balance.textContent='Solde : '+new Intl.NumberFormat('fr-MA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(op.balanceAfter)+' '+(currency==='MAD'?'DH':currency);
       amount.appendChild(balance);item.append(mark,info,amount);events.prepend(item);
     });
   }

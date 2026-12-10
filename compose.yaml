@@ -17,6 +17,30 @@ services:
       timeout: 4s
       retries: 20
 
+  axonserver:
+    image: docker.axoniq.io/axoniq/axonserver:2025.2.14
+    hostname: axonserver
+    restart: unless-stopped
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "true"
+      # Clients launched by Maven on the Mac connect using localhost:8124.
+      AXONIQ_AXONSERVER_HOSTNAME: localhost
+      AXONIQ_AXONSERVER_INTERNAL_HOSTNAME: axonserver
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx1024m"
+    ports:
+      - "127.0.0.1:8025:8024"
+      - "127.0.0.1:8124:8124"
+    volumes:
+      - axon_data:/axonserver/data
+      - axon_events:/axonserver/events
+      - axon_log:/axonserver/log
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8024/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
+
   pgadmin:
     image: dpage/pgadmin4:8
     depends_on:
@@ -34,3 +58,6 @@ services:
 volumes:
   pg_data:
   pgadmin_data:
+  axon_data:
+  axon_events:
+  axon_log:

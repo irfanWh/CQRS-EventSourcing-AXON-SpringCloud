@@ -17,6 +17,12 @@ public class ApiExceptionHandler {
                         .findFirst().orElse("Validation failed")));
     }
 
+    @ExceptionHandler(java.util.NoSuchElementException.class)
+    ResponseEntity<Map<String,String>> missing(java.util.NoSuchElementException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                "error", "Not found", "detail", exception.getMessage()));
+    }
+
     @ExceptionHandler({ IllegalArgumentException.class, IllegalStateException.class, CommandExecutionException.class })
     ResponseEntity<Map<String,String>> business(Exception exception) {
         Throwable cause = exception instanceof CommandExecutionException && exception.getCause()!=null
